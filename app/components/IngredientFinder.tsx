@@ -210,15 +210,21 @@ export default function IngredientFinder({
 
   const hasActiveFilters = query.length > 0 || activeStores.size > 0;
 
+  const [addError, setAddError] = useState("");
+
   const handlePublishRows = (
     rows: { originalName: string; name: string; store: string }[]
   ) => {
+    setAddError("");
     startTransition(async () => {
       const result = await addIngredients(rows);
       if (result.success && result.ingredients && result.stores) {
         setIngredients(result.ingredients);
         setStores(result.stores);
         setShowAddModal(false);
+        setAddError("");
+      } else {
+        setAddError(result.error || "Something went wrong");
       }
     });
   };
@@ -599,9 +605,10 @@ export default function IngredientFinder({
 
       {showAddModal && (
         <AddItemsModal
-          onClose={() => setShowAddModal(false)}
+          onClose={() => { setShowAddModal(false); setAddError(""); }}
           onPublish={handlePublishRows}
           isPending={isPending}
+          error={addError}
         />
       )}
 

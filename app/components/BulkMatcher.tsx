@@ -28,7 +28,18 @@ export default function BulkMatcher({
   const [rows, setRows] = useState<MatchedRow[]>([]);
   const [parsed, setParsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [showConfirmClose, setShowConfirmClose] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const hasWork = rawText.trim().length > 0 || rows.length > 0;
+
+  const requestClose = useCallback(() => {
+    if (hasWork) {
+      setShowConfirmClose(true);
+    } else {
+      onClose();
+    }
+  }, [hasWork, onClose]);
 
   const fuse = useMemo(
     () =>
@@ -183,11 +194,16 @@ export default function BulkMatcher({
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 overflow-y-auto"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (showConfirmClose) onClose();
+          else requestClose();
+        }
+      }}
     >
-      <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 my-8 overflow-hidden">
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 my-8 overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-black/10">
           <div>
@@ -208,7 +224,7 @@ export default function BulkMatcher({
               </svg>
             </button>
             <button
-              onClick={onClose}
+              onClick={requestClose}
               className="text-black/30 hover:text-black transition-colors cursor-pointer p-1"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -307,6 +323,30 @@ export default function BulkMatcher({
               </button>
             </div>
           </>
+        )}
+
+        {showConfirmClose && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/30 rounded-lg">
+            <div className="bg-white rounded-lg shadow-xl px-6 py-5 max-w-xs w-full mx-4 text-center">
+              <p className="text-sm text-black/80 mb-4">
+                You have unsaved work. Close anyway?
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  onClick={() => setShowConfirmClose(false)}
+                  className="px-4 py-2 text-sm border border-black/15 rounded-md hover:border-black/40 transition-colors cursor-pointer text-black/50"
+                >
+                  Go Back
+                </button>
+                <button
+                  onClick={onClose}
+                  className="px-4 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
