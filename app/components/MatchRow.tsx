@@ -15,15 +15,17 @@ export default function MatchRow({
   row,
   ingredients,
   cart,
+  isDuplicate,
   onUpdateMatch,
-  onAdd,
+  onToggle,
 }: {
   index: number;
   row: MatchedRow;
   ingredients: Ingredient[];
   cart: Set<number>;
+  isDuplicate: boolean;
   onUpdateMatch: (index: number, ingredient: Ingredient) => void;
-  onAdd: (index: number) => void;
+  onToggle: (index: number) => void;
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -76,7 +78,14 @@ export default function MatchRow({
         {index + 1}
       </td>
       <td className="border border-black/10 px-3 py-2.5 text-sm text-black">
-        {row.raw}
+        <span className="flex items-center gap-2">
+          {row.raw}
+          {isDuplicate && (
+            <span className="shrink-0 px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 rounded">
+              duplicate
+            </span>
+          )}
+        </span>
       </td>
       <td className="border border-black/10 px-3 py-2.5 relative">
         <div ref={dropdownRef} className="relative">
@@ -165,19 +174,23 @@ export default function MatchRow({
       <td className="border border-black/10 px-3 py-2.5 text-center">
         {row.match ? (
           <button
-            onClick={() => onAdd(index)}
-            disabled={inCart}
-            title={inCart ? "Already in list" : "Add to list"}
-            className={`inline-flex items-center justify-center w-7 h-7 rounded-md border transition-all cursor-pointer ${
+            onClick={() => onToggle(index)}
+            title={inCart ? "Remove from list" : "Add to list"}
+            className={`group inline-flex items-center justify-center w-7 h-7 rounded-md border transition-all cursor-pointer ${
               inCart
-                ? "bg-black text-white border-black"
+                ? "bg-black text-white border-black hover:bg-red-600 hover:border-red-600"
                 : "bg-white text-black/40 border-black/15 hover:border-black/40 hover:text-black"
             }`}
           >
             {inCart ? (
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
+              <>
+                <svg className="w-3.5 h-3.5 group-hover:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <svg className="w-3.5 h-3.5 hidden group-hover:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </>
             ) : (
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />

@@ -7,6 +7,10 @@ import type { Ingredient } from "../actions";
 import { getAllIngredients } from "../actions";
 import MatchRow, { type MatchedRow } from "./MatchRow";
 
+interface DuplicateInfo {
+  names: string[];
+  indexSet: Set<number>;
+}
 
 interface Props {
   ingredients: Ingredient[];
@@ -54,6 +58,33 @@ export default function BulkMatcher({
     [localIngredients]
   );
 
+  const matchLines = useCallback(
+    (lines: string[], previousRows: MatchedRow[]): MatchedRow[] => {
+      const existingByRaw = new Map<string, MatchedRow[]>();
+      for (const row of previousRows) {
+        const key = row.raw.toLowerCase();
+        const arr = existingByRaw.get(key);
+        if (arr) arr.push(row);
+        else existingByRaw.set(key, [row]);
+      }
+
+      return lines.map((line) => {
+        const key = line.toLowerCase();
+        const existing = existingByRaw.get(key);
+        if (existing && existing.length > 0) {
+          return existing.shift()!;
+        }
+        const results = fuse.search(line);
+        const top = results[0];
+        if (top && top.score !== undefined && top.score <= 0.6) {
+          return { raw: line, match: top.item, score: top.score, added: false };
+        }
+        return { raw: line, match: null, score: 1, added: false };
+      });
+    },
+    [fuse]
+  );
+
   const handleMatch = useCallback(() => {
     const lines = rawText
       .split("\n")
@@ -62,18 +93,9 @@ export default function BulkMatcher({
 
     if (lines.length === 0) return;
 
-    const matched: MatchedRow[] = lines.map((line) => {
-      const results = fuse.search(line);
-      const top = results[0];
-      if (top && top.score !== undefined && top.score <= 0.6) {
-        return { raw: line, match: top.item, score: top.score, added: false };
-      }
-      return { raw: line, match: null, score: 1, added: false };
-    });
-
-    setRows(matched);
+    setRows((prev) => matchLines(lines, prev));
     setParsed(true);
-  }, [rawText, fuse]);
+  }, [rawText, matchLines]);
 
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -88,20 +110,12 @@ export default function BulkMatcher({
           .filter((l) => l.length > 0);
 
         if (lines.length > 0) {
-          const matched: MatchedRow[] = lines.map((line) => {
-            const results = fuse.search(line);
-            const top = results[0];
-            if (top && top.score !== undefined && top.score <= 0.6) {
-              return { raw: line, match: top.item, score: top.score, added: false };
-            }
-            return { raw: line, match: null, score: 1, added: false };
-          });
-          setRows(matched);
+          setRows((prev) => matchLines(lines, prev));
           setParsed(true);
         }
       }, 0);
     },
-    [rawText, fuse]
+    [rawText, matchLines]
   );
 
   const updateRowMatch = (index: number, ingredient: Ingredient) => {
@@ -112,19 +126,16 @@ export default function BulkMatcher({
     });
   };
 
-  const markAdded = (index: number) => {
-    setRows((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], added: true };
-      return next;
-    });
-  };
-
-  const handleAddSingle = (index: number) => {
+  const handleToggleSingle = (index: number) => {
     const row = rows[index];
     if (!row.match) return;
+    const currentlyInCart = cart.has(row.match.id) || row.added;
     onToggleCart(row.match.id);
-    markAdded(index);
+    setRows((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], added: !currentlyInCart };
+      return next;
+    });
   };
 
   const handleAddAll = () => {
@@ -185,6 +196,27 @@ export default function BulkMatcher({
   const addableCount = rows.filter(
     (r) => r.match && !r.added && !cart.has(r.match.id)
   ).length;
+
+  const duplicateInfo: DuplicateInfo = useMemo(() => {
+    const idToIndices = new Map<number, number[]>();
+    rows.forEach((row, i) => {
+      if (!row.match) return;
+      const existing = idToIndices.get(row.match.id);
+      if (existing) existing.push(i);
+      else idToIndices.set(row.match.id, [i]);
+    });
+
+    const names: string[] = [];
+    const indexSet = new Set<number>();
+    for (const [, indices] of idToIndices) {
+      if (indices.length > 1) {
+        const name = rows[indices[0]].match!.name;
+        names.push(name);
+        for (const idx of indices) indexSet.add(idx);
+      }
+    }
+    return { names, indexSet };
+  }, [rows]);
 
   useEffect(() => {
     if (!parsed) textareaRef.current?.focus();
@@ -269,6 +301,24 @@ export default function BulkMatcher({
           </div>
         </div>
 
+        {/* Duplicate warning */}
+        {parsed && duplicateInfo.names.length > 0 && (
+          <div className="mx-5 mt-4 mb-1 px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-3">
+            <svg className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
+            </svg>
+            <div>
+              <p className="text-sm font-medium text-amber-800">
+                {duplicateInfo.names.length} duplicate{duplicateInfo.names.length > 1 ? "s" : ""} found
+              </p>
+              <p className="text-xs text-amber-600 mt-0.5">
+                <span className="font-medium">{duplicateInfo.names.join(", ")}</span>
+                {" "}&mdash; these appear multiple times. Only one of each will be added. Remove duplicates from your list above and re-match.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Results table */}
         {parsed && rows.length > 0 && (
           <>
@@ -298,8 +348,9 @@ export default function BulkMatcher({
                       row={row}
                       ingredients={localIngredients}
                       cart={cart}
+                      isDuplicate={duplicateInfo.indexSet.has(i)}
                       onUpdateMatch={updateRowMatch}
-                      onAdd={handleAddSingle}
+                      onToggle={handleToggleSingle}
                     />
                   ))}
                 </tbody>
