@@ -7,6 +7,10 @@ import type { Ingredient } from "../actions";
 import { getAllIngredients } from "../actions";
 import MatchRow, { type MatchedRow } from "./MatchRow";
 
+interface DuplicateInfo {
+  names: string[];
+  indexSet: Set<number>;
+}
 
 interface Props {
   ingredients: Ingredient[];
@@ -28,7 +32,18 @@ export default function BulkMatcher({
   const [rows, setRows] = useState<MatchedRow[]>([]);
   const [parsed, setParsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [showConfirmClose, setShowConfirmClose] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const hasWork = rawText.trim().length > 0 || rows.length > 0;
+
+  const requestClose = useCallback(() => {
+    if (hasWork) {
+      setShowConfirmClose(true);
+    } else {
+      onClose();
+    }
+  }, [hasWork, onClose]);
 
   const fuse = useMemo(
     () =>
@@ -43,6 +58,33 @@ export default function BulkMatcher({
     [localIngredients]
   );
 
+  const matchLines = useCallback(
+    (lines: string[], previousRows: MatchedRow[]): MatchedRow[] => {
+      const existingByRaw = new Map<string, MatchedRow[]>();
+      for (const row of previousRows) {
+        const key = row.raw.toLowerCase();
+        const arr = existingByRaw.get(key);
+        if (arr) arr.push(row);
+        else existingByRaw.set(key, [row]);
+      }
+
+      return lines.map((line) => {
+        const key = line.toLowerCase();
+        const existing = existingByRaw.get(key);
+        if (existing && existing.length > 0) {
+          return existing.shift()!;
+        }
+        const results = fuse.search(line);
+        const top = results[0];
+        if (top && top.score !== undefined && top.score <= 0.6) {
+          return { raw: line, match: top.item, score: top.score, added: false };
+        }
+        return { raw: line, match: null, score: 1, added: false };
+      });
+    },
+    [fuse]
+  );
+
   const handleMatch = useCallback(() => {
     const lines = rawText
       .split("\n")
@@ -51,18 +93,9 @@ export default function BulkMatcher({
 
     if (lines.length === 0) return;
 
-    const matched: MatchedRow[] = lines.map((line) => {
-      const results = fuse.search(line);
-      const top = results[0];
-      if (top && top.score !== undefined && top.score <= 0.6) {
-        return { raw: line, match: top.item, score: top.score, added: false };
-      }
-      return { raw: line, match: null, score: 1, added: false };
-    });
-
-    setRows(matched);
+    setRows((prev) => matchLines(lines, prev));
     setParsed(true);
-  }, [rawText, fuse]);
+  }, [rawText, matchLines]);
 
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -77,20 +110,12 @@ export default function BulkMatcher({
           .filter((l) => l.length > 0);
 
         if (lines.length > 0) {
-          const matched: MatchedRow[] = lines.map((line) => {
-            const results = fuse.search(line);
-            const top = results[0];
-            if (top && top.score !== undefined && top.score <= 0.6) {
-              return { raw: line, match: top.item, score: top.score, added: false };
-            }
-            return { raw: line, match: null, score: 1, added: false };
-          });
-          setRows(matched);
+          setRows((prev) => matchLines(lines, prev));
           setParsed(true);
         }
       }, 0);
     },
-    [rawText, fuse]
+    [rawText, matchLines]
   );
 
   const updateRowMatch = (index: number, ingredient: Ingredient) => {
@@ -101,19 +126,16 @@ export default function BulkMatcher({
     });
   };
 
-  const markAdded = (index: number) => {
-    setRows((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], added: true };
-      return next;
-    });
-  };
-
-  const handleAddSingle = (index: number) => {
+  const handleToggleSingle = (index: number) => {
     const row = rows[index];
     if (!row.match) return;
+    const currentlyInCart = cart.has(row.match.id) || row.added;
     onToggleCart(row.match.id);
-    markAdded(index);
+    setRows((prev) => {
+      const next = [...prev];
+      next[index] = { ...next[index], added: !currentlyInCart };
+      return next;
+    });
   };
 
   const handleAddAll = () => {
@@ -175,6 +197,27 @@ export default function BulkMatcher({
     (r) => r.match && !r.added && !cart.has(r.match.id)
   ).length;
 
+  const duplicateInfo: DuplicateInfo = useMemo(() => {
+    const idToIndices = new Map<number, number[]>();
+    rows.forEach((row, i) => {
+      if (!row.match) return;
+      const existing = idToIndices.get(row.match.id);
+      if (existing) existing.push(i);
+      else idToIndices.set(row.match.id, [i]);
+    });
+
+    const names: string[] = [];
+    const indexSet = new Set<number>();
+    for (const [, indices] of idToIndices) {
+      if (indices.length > 1) {
+        const name = rows[indices[0]].match!.name;
+        names.push(name);
+        for (const idx of indices) indexSet.add(idx);
+      }
+    }
+    return { names, indexSet };
+  }, [rows]);
+
   useEffect(() => {
     if (!parsed) textareaRef.current?.focus();
   }, [parsed]);
@@ -183,11 +226,16 @@ export default function BulkMatcher({
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 overflow-y-auto"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose();
       }}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          if (showConfirmClose) onClose();
+          else requestClose();
+        }
+      }}
     >
-      <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 my-8 overflow-hidden">
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 my-8 overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-black/10">
           <div>
@@ -208,7 +256,7 @@ export default function BulkMatcher({
               </svg>
             </button>
             <button
-              onClick={onClose}
+              onClick={requestClose}
               className="text-black/30 hover:text-black transition-colors cursor-pointer p-1"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -253,6 +301,24 @@ export default function BulkMatcher({
           </div>
         </div>
 
+        {/* Duplicate warning */}
+        {parsed && duplicateInfo.names.length > 0 && (
+          <div className="mx-5 mt-4 mb-1 px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-3">
+            <svg className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
+            </svg>
+            <div>
+              <p className="text-sm font-medium text-amber-800">
+                {duplicateInfo.names.length} duplicate{duplicateInfo.names.length > 1 ? "s" : ""} found
+              </p>
+              <p className="text-xs text-amber-600 mt-0.5">
+                <span className="font-medium">{duplicateInfo.names.join(", ")}</span>
+                {" "}&mdash; these appear multiple times. Only one of each will be added. Remove duplicates from your list above and re-match.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Results table */}
         {parsed && rows.length > 0 && (
           <>
@@ -282,8 +348,9 @@ export default function BulkMatcher({
                       row={row}
                       ingredients={localIngredients}
                       cart={cart}
+                      isDuplicate={duplicateInfo.indexSet.has(i)}
                       onUpdateMatch={updateRowMatch}
-                      onAdd={handleAddSingle}
+                      onToggle={handleToggleSingle}
                     />
                   ))}
                 </tbody>
@@ -307,6 +374,30 @@ export default function BulkMatcher({
               </button>
             </div>
           </>
+        )}
+
+        {showConfirmClose && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/30 rounded-lg">
+            <div className="bg-white rounded-lg shadow-xl px-6 py-5 max-w-xs w-full mx-4 text-center">
+              <p className="text-sm text-black/80 mb-4">
+                You have unsaved work. Close anyway?
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  onClick={() => setShowConfirmClose(false)}
+                  className="px-4 py-2 text-sm border border-black/15 rounded-md hover:border-black/40 transition-colors cursor-pointer text-black/50"
+                >
+                  Go Back
+                </button>
+                <button
+                  onClick={onClose}
+                  className="px-4 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>

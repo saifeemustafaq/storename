@@ -52,6 +52,24 @@ export async function addIngredients(
     return { success: false, error: "No rows to add" };
   }
 
+  const missingName = validRows.filter(
+    (r) => !r.originalName.trim() && !r.name.trim()
+  );
+  if (missingName.length > 0) {
+    return { success: false, error: "Every row needs at least a name" };
+  }
+
+  const missingStore = validRows.filter((r) => !r.store.trim());
+  if (missingStore.length > 0) {
+    const names = missingStore
+      .map((r) => r.name.trim() || r.originalName.trim())
+      .join(", ");
+    return {
+      success: false,
+      error: `Store is required for: ${names}`,
+    };
+  }
+
   try {
     let nextId = await getNextId();
 

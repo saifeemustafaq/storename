@@ -14,10 +14,12 @@ export default function AddItemsModal({
   onClose,
   onPublish,
   isPending,
+  error,
 }: {
   onClose: () => void;
   onPublish: (rows: { originalName: string; name: string; store: string }[]) => void;
   isPending: boolean;
+  error?: string;
 }) {
   const [rows, setRows] = useState<RowData[]>(
     Array.from({ length: 5 }, () => ({ ...EMPTY_ROW }))
@@ -38,6 +40,9 @@ export default function AddItemsModal({
   const filledRows = rows.filter(
     (r) => r.originalName.trim() || r.name.trim() || r.store.trim()
   );
+
+  const isFilled = (r: RowData) =>
+    !!(r.originalName.trim() || r.name.trim() || r.store.trim());
 
   const handlePublish = () => {
     if (filledRows.length === 0) return;
@@ -126,7 +131,11 @@ export default function AddItemsModal({
                       className="w-full px-3 py-2.5 text-sm bg-transparent text-black placeholder:text-black/15 focus:outline-none focus:bg-black/[0.02]"
                     />
                   </td>
-                  <td className="border border-black/10 p-0">
+                  <td className={`border p-0 ${
+                    error && isFilled(row) && !row.store.trim()
+                      ? "border-red-400 bg-red-50"
+                      : "border-black/10"
+                  }`}>
                     <input
                       type="text"
                       value={row.store}
@@ -146,22 +155,29 @@ export default function AddItemsModal({
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-black/10 bg-black/[0.02]">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-sm border border-black/15 rounded-md hover:border-black/40 transition-colors cursor-pointer text-black/50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handlePublish}
-            disabled={isPending || filledRows.length === 0}
-            className="px-4 py-2 text-sm bg-black text-white rounded-md hover:bg-black/80 transition-colors cursor-pointer disabled:opacity-30"
-          >
-            {isPending
-              ? "Publishing..."
-              : `Publish ${filledRows.length > 0 ? `(${filledRows.length})` : ""}`}
-          </button>
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-black/10 bg-black/[0.02]">
+          {error ? (
+            <p className="text-sm text-red-600">{error}</p>
+          ) : (
+            <div />
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 text-sm border border-black/15 rounded-md hover:border-black/40 transition-colors cursor-pointer text-black/50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handlePublish}
+              disabled={isPending || filledRows.length === 0}
+              className="px-4 py-2 text-sm bg-black text-white rounded-md hover:bg-black/80 transition-colors cursor-pointer disabled:opacity-30"
+            >
+              {isPending
+                ? "Publishing..."
+                : `Publish ${filledRows.length > 0 ? `(${filledRows.length})` : ""}`}
+            </button>
+          </div>
         </div>
       </div>
     </div>
