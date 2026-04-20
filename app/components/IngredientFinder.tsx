@@ -12,6 +12,7 @@ import {
   clearCart,
   checkDbHealth,
 } from "../actions";
+import { ClipboardList, Plus, Clipboard, Search, X, Table2, Menu } from "lucide-react";
 import BulkMatcher from "./BulkMatcher";
 import DbStatusIndicator from "./DbStatusIndicator";
 import AddItemsModal from "./AddItemsModal";
@@ -276,38 +277,14 @@ export default function IngredientFinder({
               onClick={() => setShowBulkMatcher(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-black/15 text-black/70 rounded-md hover:border-black/40 hover:text-black transition-colors cursor-pointer"
             >
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"
-                />
-              </svg>
+              <ClipboardList className="w-3.5 h-3.5" />
               Bulk Match
             </button>
             <button
               onClick={() => setShowAddModal(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-black text-white rounded-md hover:bg-black/80 transition-colors cursor-pointer"
             >
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
+              <Plus className="w-3.5 h-3.5" />
               Add Items
             </button>
           </div>
@@ -336,19 +313,7 @@ export default function IngredientFinder({
                   : "bg-white text-black/70 border-black/15 hover:border-black/40"
               }`}
             >
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                />
-              </svg>
+              <Clipboard className="w-3.5 h-3.5" />
               My List
               {cart.size > 0 && (
                 <span
@@ -413,19 +378,7 @@ export default function IngredientFinder({
 
           {/* Search bar */}
           <div className="relative">
-            <svg
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-black/30" />
             <input
               ref={inputRef}
               type="text"
@@ -446,19 +399,7 @@ export default function IngredientFinder({
                 }}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-black/30 hover:text-black transition-colors cursor-pointer"
               >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -511,19 +452,7 @@ export default function IngredientFinder({
                     : "text-black/40 hover:text-black"
                 }`}
               >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 10h18M3 14h18M10 3v18M14 3v18M3 6a3 3 0 013-3h12a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V6z"
-                  />
-                </svg>
+                <Table2 className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setViewMode("list")}
@@ -534,19 +463,7 @@ export default function IngredientFinder({
                     : "text-black/40 hover:text-black"
                 }`}
               >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 12h16M4 18h16"
-                  />
-                </svg>
+                <Menu className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -567,19 +484,7 @@ export default function IngredientFinder({
 
         {viewingCart && cart.size === 0 ? (
           <div className="py-20 text-center text-black/30 text-base">
-            <svg
-              className="w-8 h-8 mx-auto mb-3 text-black/15"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-              />
-            </svg>
+            <Clipboard className="w-8 h-8 mx-auto mb-3 text-black/15" strokeWidth={1.5} />
             Your list is empty. Add ingredients from the main view.
           </div>
         ) : filtered.length === 0 ? (
